@@ -379,10 +379,12 @@ reload; visual preferences are retained.
 - Choose a **Phoneme** for manual preview, or **Play demo** for a silent sequence.
   A valid incoming serial phoneme stops the demo and takes over immediately.
 - Drag to turn, use arrow keys with the head focused, or adjust **View angle**.
+  Enable **Auto rotate** for the same gentle side-to-side motion as 3D Head.
+  Manual view changes and **Reset view** turn it off; the setting is remembered.
   **Head size**, **Smooth transitions**, **Reset view** and **Show phoneme / mapping**
   are available in the menu. **Space** enters/exits fullscreen; **Esc** exits.
 - Natural blinks are independent of speech. Reduced-motion preferences disable
-  blinks and pose interpolation. Rendering pauses when hidden or disabled.
+  blinks, auto rotation and pose interpolation. Rendering pauses when hidden or disabled.
 
 The original CHIMERA `Anatomy3D` renderer and geometry helpers are adapted in
 `assets/chimera/`. Anatomy frames are baked from the upstream geometry engine;

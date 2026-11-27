@@ -1,4 +1,4 @@
-# Console (Visual) — v1.1.2
+# Console (Visual) — v1.1.4
 
 ![Console screenshot](./image.png)
 
@@ -6,6 +6,30 @@ Console is a companion display for **Talko / Kraftor / Emy**.
 It receives text over **Serial** (Web Serial) or **MIDI** information and displays it in real time, driven by the speech / text stream coming from those tools.
 
 It can also use your **audio input** as a live source for visual effects and animations (Scope, Hydra, and other effects).
+
+## New in 1.1.4
+
+TRON Bit accepts OUI and NON as well as YES and NO. Each answer starts a one-second display timer. Words → Pulse and Zoom-in keep the last spoken word visible across a standalone STOP from older firmware.
+
+## New in 1.1.3
+
+**Text Input → String → Spoken labels (bottom)** adds readable captions under
+Chimera or any head, including fullscreen. Selecting this mode enables the text
+display. It shows the spoken word or phrase and holds it until the next label;
+phonemes, pauses, STOP and timing reports do not replace it. Turn **Enable Display**
+off to hide captions, or choose another text mode to return to the existing displays.
+The phoneme/mapping debug panel is hidden while this mode is enabled. Captions use
+the existing Text Style font, size, fill color and outline settings.
+
+Robotrax 0.9.1 sends plain labels such as COMPUTER from bank 8. Older Robotrax
+PLAY reports are also supported. Framed captions use `RS + CAP: + label + US`
+or the existing VAX format. Phoneme events still animate the head on the same
+connection. Individual phoneme-bank selections do not produce captions.
+A plain label that is also a phoneme name (including STOP) is ambiguous and is
+ignored; use a framed caption or a PLAY label when that is the intended word.
+A disconnect clears the last caption. No firmware update is required for bank 8.
+
+Run `node tests/labels_test.cjs` for split streams, caption filtering and routing.
 
 ## New in 1.1.2
 
@@ -122,20 +146,18 @@ Run `node tests/sentence_test.cjs` to check captions and word slicing.
 Enable **TRON Bit → Enable TRON Bit** and connect the shared serial port. Talko
 Robotrax has a dedicated **bank A**: SOUND left = YES, right = NO. The neutral
 cyan shape floats and pulses; YES becomes amber and NO becomes a red-orange
-spiked form. STOP and cuts return it to neutral. Repeats and held phrases work.
+spiked form. With MEA8000 bank n, OUI triggers the amber shape and NON the red-orange shape.
 
 The display accepts this simple protocol from **any speech engine**:
 
 ```text
-YES
-STOP
-NO
-STOP
+OUI
+NON
 ```
 
-Send YES or NO on its own line when the answer starts, then STOP when it ends
-or is cancelled. Repeated answers each send a new word/STOP pair. The shape
-stays active until STOP, so slow voices and held answers work too. The serial
+Send YES, NO, OUI or NON on its own line when the answer starts. Each answer
+gets one second on screen, and each repeat restarts the timer. For devices
+that send a STOP event, the Bit can return to neutral earlier. The serial
 connection is shared with the other Console displays (115200 baud for Talko).
 
 Current Robotrax firmware sends those words for all named YES/NO selections (banks 4, 7, A),

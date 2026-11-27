@@ -341,6 +341,18 @@
         font-size: min(14vh, 14vw);
     }
 
+    /* Spoken labels remain readable over any head, including fullscreen. */
+    #spokenLabel {
+        position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
+        transform: translateX(-50%); z-index: 120; box-sizing: border-box;
+        width: max-content; max-width: 96vw; padding: .15em .3em;
+        font-weight: 700; letter-spacing: 1px; line-height: 1.2;
+        text-align: center; overflow-wrap: anywhere;
+        pointer-events: none; user-select: none;
+    }
+    #spokenLabel[hidden] { display: none; }
+    body.spoken-labels #mouthDebug { display: none; }
+
     /* Row effect: 1..8 outlines, active full color */
     #wordText.sentence {
         white-space: normal;
@@ -854,6 +866,10 @@ body.head-fullscreen #chimeraCanvas { width: min(calc(96dvh * var(--head-size)),
             </button>
             <div class="submenu-separator"></div>
             <div class="submenu-label">String</div>
+            <button class="submenu-item" data-mode="labels" onclick="setTextInputMode('labels', this)">
+                <span class="checkmark">✓</span>
+                <span>Spoken labels (bottom)</span>
+            </button>
             <button class="submenu-item" data-mode="sentence" onclick="setTextInputMode('sentence', this)">
                 <span class="checkmark">✓</span>
                 <span>Full sentence</span>
@@ -956,7 +972,7 @@ body.head-fullscreen #chimeraCanvas { width: min(calc(96dvh * var(--head-size)),
             <button class="submenu-item" onclick="showHead3DSources()"><span>3D Head sources</span></button>
             <button class="submenu-item" onclick="showChimeraSources()"><span>Chimera sources / licence</span></button>
             <button class="submenu-item" onclick="showVersion()">
-                <span>Version 1.1.2</span>
+                <span>Version 1.1.4</span>
             </button>
             <button class="submenu-item" onclick="window.open('https://github.com/deladriere/Console', '_blank', 'noopener')">
                 <span>Source code</span>
@@ -1009,6 +1025,7 @@ body.head-fullscreen #chimeraCanvas { width: min(calc(96dvh * var(--head-size)),
 </div>
 
 <div id="textBackdrop"></div>
+<div id="spokenLabel" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <div id="textLayer">
     <div id="vfxBox">
         <div id="bigNum"></div>
@@ -2013,7 +2030,7 @@ THE SOFTWARE.
     document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); sync(); });
     window.addEventListener('pagehide', () => { reset(); wire.pause(); });
     window.addEventListener('pageshow', () => sync());
-    window.ConsoleMouth = Object.freeze({ receive, receiveSam, reset, sync, disable:()=>{settings.enabled=false;reset();sync();}, handleSpace, exitFullscreen, usesSamStream: () => ['sam','monk'].includes(settings.model) });
+    window.ConsoleMouth = Object.freeze({ receive, receiveSam, reset, sync, disable:()=>{settings.enabled=false;reset();sync();}, handleSpace, exitFullscreen, usesSamStream: () => ['sam','monk'].includes(settings.model), isPhonemeLabel: code => Object.values(maps).some(map => map.has(String(code).trim().toUpperCase())) });
     populate(); silence(); sync();
 
 })();
@@ -2061,16 +2078,20 @@ THE SOFTWARE.
     }
     function createBitInput(onWord,onStop) {
         let line='',dropping=false,frame=null,repeatWord=null,waitingRepeat=false;
-        function word(text,live=false) {
-            const match=String(text).trim().match(/^(YES|NO)[.!?]?$/i);
-            if(match)onWord(match[1].toUpperCase(),live);
+        function answerFor(text) {
+            const match = String(text).trim().match(/^(YES|NO|OUI|NON)[.!?]?$/i);
+            if (!match) return null;
+            return /^(YES|OUI)$/i.test(match[1]) ? 'YES' : 'NO';
         }
         function receive(chunk) {
             for(const c of String(chunk)) {
                 if(c==='\x1e'){frame='';line='';dropping=false;continue;}
                 if(frame!==null) {
                     if(c==='\x1f') {
-                        if(frame.startsWith('VAX:')||frame.startsWith('BIT:'))word(frame.slice(4),frame.startsWith('BIT:'));
+                        if (frame.startsWith('VAX:') || frame.startsWith('BIT:')) {
+                            const answer = answerFor(frame.slice(4));
+                            if (answer) onWord(answer, frame.startsWith('BIT:'));
+                        }
                         frame=null;
                     } else if(frame.length<512)frame+=c;
                     else frame='!';
@@ -2080,18 +2101,19 @@ THE SOFTWARE.
                     if(!dropping&&line.trim()) {
                         const text=line.trim();
                         const play=text.match(/^PLAY\b.*\blabel="([^"]+)"/);
+                        const answer = answerFor(play ? play[1] : text);
                         if(play) {
                             if(/\bstream=words\b/.test(text)) {
                                 // Plain word events own the timing; diagnostics may arrive later.
                                 repeatWord=null;waitingRepeat=false;
-                            } else if(/^(YES|NO)$/i.test(play[1])) {
-                                repeatWord=/\bmode=repeat\b/.test(text)?play[1].toUpperCase():null;waitingRepeat=false;word(play[1],true);
+                            } else if(answer) {
+                                repeatWord=/\bmode=repeat\b/.test(text)?answer:null;waitingRepeat=false;onWord(answer,true);
                             } else {repeatWord=null;waitingRepeat=false;onStop();}
                         } else if(text==='STOP'){waitingRepeat=!!repeatWord;onStop();}
                         else if(/^RESULT\b/.test(text)){repeatWord=null;waitingRepeat=false;onStop();}
-                        else if(waitingRepeat&&((repeatWord==='YES'&&['Y1','Y'].includes(text))||(repeatWord==='NO'&&text==='N'))) {waitingRepeat=false;word(repeatWord,true);}
-                        else if(/^(YES|NO)[.!?]?$/i.test(text)) {
-                            repeatWord=null;waitingRepeat=false;word(text,true);
+                        else if(waitingRepeat&&((repeatWord==='YES'&&['Y1','Y'].includes(text))||(repeatWord==='NO'&&text==='N'))) {waitingRepeat=false;onWord(repeatWord,true);}
+                        else if(answer) {
+                            repeatWord=null;waitingRepeat=false;onWord(answer,true);
                         }
                     }
                     line='';dropping=false;
@@ -2113,16 +2135,16 @@ THE SOFTWARE.
         if(Number.isFinite(saved.size))settings.size=Math.max(50,Math.min(160,saved.size));
         if(typeof saved.drift==='boolean')settings.drift=saved.drift;
     } catch(e){}
-    let answer='NEUTRAL',lastAnswer='YES',blend=0,frameId=null,lastTime=0,previewTimer=null,closingTimer=null,width=1,height=1;
+    let answer='NEUTRAL',lastAnswer='YES',blend=0,frameId=null,lastTime=0,answerTimer=null,closingTimer=null,width=1,height=1;
     function save(){try{localStorage.setItem('polaxisConsoleBit',JSON.stringify({size:settings.size,drift:settings.drift}));}catch(e){}}
-    function clearTimers(){clearTimeout(previewTimer);clearTimeout(closingTimer);previewTimer=closingTimer=null;}
+    function clearTimers(){clearTimeout(answerTimer);clearTimeout(closingTimer);answerTimer=closingTimer=null;}
     function syncPreviewButtons() {
         for(const value of ['NEUTRAL','YES','NO']) {
             const selected=settings.enabled&&answer===value;
             el('bitPreview'+value).setAttribute('aria-pressed',String(selected));
         }
     }
-    function setAnswer(value,preview=false) {
+    function setAnswer(value) {
         if(!settings.enabled)return;
         clearTimers();answer=value;
         if(value!=='NEUTRAL'){lastAnswer=value;blend=Math.min(blend,.25);}
@@ -2130,10 +2152,10 @@ THE SOFTWARE.
         el('bitReadout').textContent=value==='NEUTRAL'?'BIT':value;
         canvas.setAttribute('aria-label',value==='NEUTRAL'?'TRON Bit, neutral':`TRON Bit answering ${value}`);
         syncPreviewButtons();
-        if(preview)previewTimer=setTimeout(()=>setAnswer('NEUTRAL'),780);
+        if (value !== 'NEUTRAL') answerTimer = setTimeout(() => setAnswer('NEUTRAL'), 1000);
         schedule();
     }
-    const input=createBitInput((word,live)=>setAnswer(word,!live),()=>{
+    const input=createBitInput(setAnswer,()=>{
         if(!settings.enabled)return;
         clearTimeout(closingTimer);
         closingTimer=setTimeout(()=>setAnswer('NEUTRAL'),70);
@@ -2221,11 +2243,11 @@ THE SOFTWARE.
     el('bitEnabled').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();enable(!settings.enabled);}});
     el('bitSize').addEventListener('input',e=>{settings.size=Number(e.target.value);save();sync();});
     el('bitDrift').addEventListener('click',()=>{settings.drift=!settings.drift;save();sync();});
-    for(const value of ['YES','NO','NEUTRAL'])el('bitPreview'+value).addEventListener('click',()=>{if(!settings.enabled)enable(true);setAnswer(value,value!=='NEUTRAL');});
+    for(const value of ['YES','NO','NEUTRAL'])el('bitPreview'+value).addEventListener('click',()=>{if(!settings.enabled)enable(true);setAnswer(value);});
     document.addEventListener('keydown',e=>{
         if(!settings.enabled||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,textarea,select,button,[contenteditable="true"]'))return;
-        if(e.key.toLowerCase()==='y')setAnswer('YES',true);
-        else if(e.key.toLowerCase()==='n')setAnswer('NO',true);
+        if(e.key.toLowerCase()==='y')setAnswer('YES');
+        else if(e.key.toLowerCase()==='n')setAnswer('NO');
     });
     document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('bit-fullscreen');if(settings.enabled)resize();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){window.ConsoleBit.reset();if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;}else{lastTime=0;schedule();}});
@@ -2257,9 +2279,11 @@ THE SOFTWARE.
     let port, reader, inputDone;
     let serialConnected = false;
     let bytesReceived = 0;
-    let currentLine = '';
+    const wordInput = createWordInput(processSerialLine);
     let captionBuffer = '';
     const numberInput = createNumberInput(value => setBigText(value));
+    const spokenLabelInput = createSpokenLabelInput(showSpokenLabel,
+        code => window.ConsoleMouth.isPhonemeLabel(code));
     const BAUD_RATE = 115200;
 
     // Scope state
@@ -2595,6 +2619,7 @@ THE SOFTWARE.
     let currentTextInputMode = localStorage.getItem('textInputMode') || 'pulse';
     let wordAnimMode = localStorage.getItem('wordAnimMode') || 'pulse'; // 'pulse' | 'zoom'
     let latestCaption = '';
+    let latestSpokenLabel = '';
     let wordSliceTimer = null;
     let wordSliceToken = 0;
     let bigText = '';
@@ -2603,6 +2628,24 @@ THE SOFTWARE.
     const bigEl = document.getElementById('bigNum');
     const wordEl = document.getElementById('wordText');
     const rowEl = document.getElementById('rowNums');
+    const spokenLabelEl = document.getElementById('spokenLabel');
+
+    function showSpokenLabel(text) {
+        latestSpokenLabel = cleanCaption(text);
+        spokenLabelEl.textContent = latestSpokenLabel;
+        updateSpokenLabelVisibility();
+    }
+
+    function updateSpokenLabelVisibility() {
+        const enabled = textDisplayEnabled && currentTextInputMode === 'labels';
+        document.body.classList.toggle('spoken-labels', enabled);
+        spokenLabelEl.hidden = !enabled || !latestSpokenLabel;
+    }
+
+    function resetSpokenLabels() {
+        spokenLabelInput.reset();
+        showSpokenLabel('');
+    }
 
     // Text canvas (used when VFX is enabled + pixel webfonts, to avoid fallback-font snapshots)
     if (vfxBoxEl) {
@@ -2640,7 +2683,7 @@ THE SOFTWARE.
             if (wordBtn) wordBtn.classList.add('selected');
         } else {
             // Numbers modes: select only the matching number mode button (fallback to pulse)
-            const allowed = new Set(['pulse', 'zoom', 'row', 'row10', 'sentence', 'slice']);
+            const allowed = new Set(['pulse', 'zoom', 'row', 'row10', 'sentence', 'slice', 'labels']);
             if (!allowed.has(currentTextInputMode)) currentTextInputMode = 'pulse';
             localStorage.setItem('textInputMode', currentTextInputMode);
             const btn = document.querySelector(`.submenu[data-group="textInput"] .submenu-item[data-mode="${currentTextInputMode}"]`);
@@ -2977,18 +3020,19 @@ THE SOFTWARE.
             bigEl.style.fontSize = `min(${size}vh, ${size}vw)`;
         }
 
-        // Word
-        if (wordEl) {
-            wordEl.style.fontFamily = family;
-            wordEl.style.color = fill;
+        // Words and bottom captions share the existing Text Style controls.
+        for (const textEl of [wordEl, spokenLabelEl]) {
+            if (!textEl) continue;
+            textEl.style.fontFamily = family;
+            textEl.style.color = fill;
             if (isPixelFont && !disablePixelOutlineForVfx) {
-                wordEl.style.webkitTextStroke = '0';
-                wordEl.style.textShadow = pixelOutlineShadow;
+                textEl.style.webkitTextStroke = '0';
+                textEl.style.textShadow = pixelOutlineShadow;
             } else {
-                wordEl.style.webkitTextStroke = `${effectiveOutlineW}px ${outline}`;
-                wordEl.style.textShadow = 'none';
+                textEl.style.webkitTextStroke = `${effectiveOutlineW}px ${outline}`;
+                textEl.style.textShadow = 'none';
             }
-            wordEl.style.fontSize = currentTextInputMode === 'sentence'
+            textEl.style.fontSize = textEl === wordEl && currentTextInputMode === 'sentence'
                 ? `clamp(10px, min(${size * 0.4}vh, ${size * 0.4}vw), 40px)`
                 : `min(${size}vh, ${size}vw)`;
         }
@@ -3403,6 +3447,7 @@ THE SOFTWARE.
     }
 
     function setBigText(txt) {
+        if (currentTextInputMode === 'labels') return;
         bigText = String(txt);
         const num = parseFloat(bigText);
         const isRowMode = currentTextInputMode === 'row' || currentTextInputMode === 'row10';
@@ -3538,6 +3583,7 @@ THE SOFTWARE.
         const switchEl = document.getElementById('textDisplaySwitch');
         textDisplayEnabled = !textDisplayEnabled;
         localStorage.setItem('textDisplayEnabled', textDisplayEnabled ? '1' : '0');
+        updateSpokenLabelVisibility();
 
         if (textDisplayEnabled) {
             switchEl.classList.add('active');
@@ -3555,7 +3601,14 @@ THE SOFTWARE.
     }
 
     function updateTextDisplayVisibility() {
+        updateSpokenLabelVisibility();
         if (!textDisplayEnabled) return;
+
+        if (currentTextInputMode === 'labels') {
+            if (backdropEl) backdropEl.style.display = 'none';
+            if (vfxBoxEl) vfxBoxEl.style.display = 'none';
+            return;
+        }
 
         if (backdropEl) backdropEl.style.display = 'block';
         if (vfxBoxEl) vfxBoxEl.style.display = 'flex';
@@ -3583,9 +3636,11 @@ THE SOFTWARE.
         console.log("Text input mode:", mode);
         selectItemInGroup(button, 'textInput');
         currentTextInputMode = mode;
-        currentLine = captionBuffer = '';
+        wordInput.reset();
+        captionBuffer = '';
         numberInput.reset();
         localStorage.setItem('textInputMode', currentTextInputMode);
+        if (mode === 'labels' && !textDisplayEnabled) toggleTextDisplay();
 
         // Either/or ticks: if a Numbers mode is selected, clear Words ticks
         if (button) {
@@ -3598,6 +3653,7 @@ THE SOFTWARE.
         if (textDisplayEnabled) {
             updateTextDisplayVisibility();
             // Re-apply current value for new effect
+            if (mode === 'labels') return;
             if (mode === 'slice' && latestCaption) startWordSlicing(latestCaption);
             else if (mode === 'sentence' && latestCaption) setBigText(cleanCaption(latestCaption));
             else if (bigText) setBigText(bigText);
@@ -3606,7 +3662,8 @@ THE SOFTWARE.
 
     function setWordAnimMode(mode, button) {
         stopWordSlicing();
-        currentLine = captionBuffer = '';
+        wordInput.reset();
+        captionBuffer = '';
         numberInput.reset();
         wordAnimMode = (mode === 'zoom') ? 'zoom' : 'pulse';
         localStorage.setItem('wordAnimMode', wordAnimMode);
@@ -3735,8 +3792,10 @@ THE SOFTWARE.
             serialConnected = true;
             stopWordSlicing();
             latestCaption = '';
-            currentLine = captionBuffer = '';
+            wordInput.reset();
+            captionBuffer = '';
             numberInput.reset();
+            resetSpokenLabels();
             window.ConsoleMouth.reset(undefined, true);
             window.ConsoleBit.reset();
             bytesReceived = 0;
@@ -3772,10 +3831,12 @@ THE SOFTWARE.
     }
 
     async function disconnectSerial() {
+        resetSpokenLabels();
         stopWordSlicing();
         latestCaption = '';
         serialConnected = false;
-        currentLine = captionBuffer = '';
+        wordInput.reset();
+        captionBuffer = '';
         numberInput.reset();
         window.ConsoleMouth.reset('Serial disconnected', true);
         window.ConsoleBit.reset();
@@ -3809,6 +3870,33 @@ THE SOFTWARE.
         }
 
         console.log('Serial disconnected');
+    }
+
+    function createSpokenLabelInput(onLabel, isPhoneme) {
+        let line = '', dropping = false;
+        function consume(text) {
+            let value = String(text).trim();
+            const play = value.match(/^PLAY\b[^\r\n]*\blabel="([^"\r\n]*)"(?:\s|$)/i);
+            if (play) value = play[1].trim();
+            else if (!value || /^(?:RESULT\b|PLAY\b|Talko\s|commands:)/i.test(value) ||
+                     value.includes('=') || value.split(/\s+/).every(isPhoneme)) return;
+            if (value && value !== 'MIDI') onLabel(value);
+        }
+        return {
+            receive(chunk) {
+                for (const char of String(chunk)) {
+                    if (char === '\r' || char === '\n') {
+                        if (!dropping && line.trim()) consume(line);
+                        line = ''; dropping = false;
+                    } else if (!dropping) {
+                        if (line.length >= 512 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(char)) {
+                            line = ''; dropping = true;
+                        } else line += char;
+                    }
+                }
+            },
+            reset() { line = ''; dropping = false; }
+        };
     }
 
     function createNumberInput(onNumber) {
@@ -3853,11 +3941,34 @@ THE SOFTWARE.
         };
     }
 
+    function createWordInput(showWord) {
+        let token = '', first = true, pendingStop = false;
+        function reset() { token = ''; first = true; pendingStop = false; }
+        return {
+            reset,
+            receive(chunk) {
+                for (const ch of chunk) {
+                    if (!/[\r\n\t ]/.test(ch)) { token += ch; continue; }
+                    if (token) {
+                        // A leading STOP becomes a literal word if the line continues.
+                        if (pendingStop) showWord('STOP');
+                        pendingStop = first && token === 'STOP';
+                        if (!pendingStop) showWord(token);
+                        first = false;
+                        token = '';
+                    }
+                    if (ch === '\r' || ch === '\n') reset();
+                }
+            }
+        };
+    }
+
     async function readSerialLoop() {
         while (serialConnected && reader) {
             try {
                 const { value, done } = await reader.read();
                 if (done) {
+                    resetSpokenLabels();
                     stopWordSlicing();
                     numberInput.reset();
                     window.ConsoleMouth.reset('Serial stream ended', true);
@@ -3872,24 +3983,19 @@ THE SOFTWARE.
 
                     // Route framed captions and mouth events separately from plain labels.
                     window.ConsoleBit.receive(rawChunk);
-                    const chunk = receiveCaptionChunk(rawChunk);
+                    const chunk = receiveCaptionChunk(rawChunk, currentTextInputMode === 'labels' ? spokenLabelInput : null);
+                    if (currentTextInputMode !== 'labels') spokenLabelInput.receive(chunk);
                     window.ConsoleMouth.receive(chunk);
                     if (!textDisplayEnabled) { numberInput.reset(); continue; }
-                    if (['sentence', 'slice'].includes(currentTextInputMode) || !chunk) continue;
+                    if (['sentence', 'slice', 'labels'].includes(currentTextInputMode) || !chunk) continue;
                     if (currentTextInputMode === 'word') {
-                        // Word mode: split on spaces/tabs/newlines, but keep trailing partial word
-                        const combined = currentLine + chunk;
-                        const parts = combined.split(/[\r\n\t ]+/);
-                        const endsWithDelim = /[\r\n\t ]$/.test(combined);
-                        currentLine = endsWithDelim ? '' : (parts.pop() || '');
-                        parts.forEach((w) => {
-                            if (w) processSerialLine(w);
-                        });
+                        wordInput.receive(chunk);
                     } else {
                         numberInput.receive(chunk);
                     }
                 }
             } catch (e) {
+                resetSpokenLabels();
                 stopWordSlicing();
                 numberInput.reset();
                 if (serialConnected) {
@@ -3933,15 +4039,20 @@ THE SOFTWARE.
         nextWord();
     }
 
-    function receiveCaptionChunk(chunk) {
+    function receiveCaptionChunk(chunk, labelInput = null) {
         captionBuffer = (captionBuffer + chunk).slice(-4096);
         let legacyText = '';
+        function plain(text) {
+            legacyText += text;
+            if (labelInput) labelInput.receive(text);
+        }
         while (captionBuffer) {
             const start = captionBuffer.indexOf('\x1e');
             if (start < 0) {
-                legacyText += captionBuffer; captionBuffer = ''; break;
+                plain(captionBuffer); captionBuffer = ''; break;
             }
-            legacyText += captionBuffer.slice(0, start);
+            plain(captionBuffer.slice(0, start));
+            if (labelInput) labelInput.reset();
             captionBuffer = captionBuffer.slice(start);
             const end = captionBuffer.indexOf('\x1f');
             const next = captionBuffer.indexOf('\x1e', 1);
@@ -3953,11 +4064,12 @@ THE SOFTWARE.
             const native = captionBuffer.slice(5, end);
             if (captionBuffer.startsWith('\x1eSAM:')) {
                 window.ConsoleMouth.receiveSam(native);
-            } else if (captionBuffer.startsWith('\x1eVAX:') && !/[\r\n]/.test(native)) {
+            } else if ((captionBuffer.startsWith('\x1eVAX:') || captionBuffer.startsWith('\x1eCAP:')) && !/[\r\n]/.test(native)) {
                 const text = cleanCaption(native);
                 if (text) {
                     latestCaption = native;
-                    if (textDisplayEnabled && currentTextInputMode === 'sentence') setBigText(text);
+                    if (currentTextInputMode === 'labels') showSpokenLabel(text);
+                    else if (textDisplayEnabled && currentTextInputMode === 'sentence') setBigText(text);
                     else if (textDisplayEnabled && currentTextInputMode === 'slice') startWordSlicing(native);
                 }
             }
@@ -3984,7 +4096,7 @@ THE SOFTWARE.
 
         if (!trimmed || !textDisplayEnabled) return;
 
-        // In Word mode we display *any* line (including numbers)
+        // Word input has already removed standalone transport markers.
         if (currentTextInputMode === 'word') {
             setBigText(trimmed);
             return;
@@ -3996,6 +4108,7 @@ THE SOFTWARE.
     // Handle serial disconnect event
     if ('serial' in navigator) {
         navigator.serial.addEventListener('disconnect', (e) => {
+            resetSpokenLabels();
             stopWordSlicing();
             latestCaption = '';
             window.ConsoleMouth.reset('Serial device disconnected', true);
@@ -4099,8 +4212,8 @@ THE SOFTWARE.
     function showVersion() {
         console.log("Version clicked");
         openAbout(
-            "Console v1.1.2",
-            "Console v1.1.2\n\n" +
+            "Console v1.1.4",
+            "Console v1.1.4\n\n" +
             "Console is a companion display for Talko / Kraftor / Emy.\n" +
             "It receives text over Serial or MIDI information and displays it in real time,\n" +
             "driven by the speech / text stream coming from those tools.\n\n" +

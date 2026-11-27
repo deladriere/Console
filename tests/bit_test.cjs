@@ -32,6 +32,36 @@ for(let split=0;split<=wordPacket.length;split++) {
 }
 input.reset();out=[];for(const c of wordPacket)input.receive(c);assert.deepStrictEqual(out,wordExpected);
 input.reset();out=[];input.receive('\x1eBIT:YES\x1f\nSTOP\n\x1eBIT:NO\x1f\nSTOP\n');assert.deepStrictEqual(out,[['YES',true],['STOP'],['NO',true],['STOP']]);
+// Replay serial and advance virtual time through the production display adapter.
+const adapter = script.slice(script.indexOf('    function setAnswer('), script.indexOf('    function positionMenu('));
+const clock = new Map();
+let now = 0, next = 1;
+function advance(ms) {
+ const end = now + ms;
+ while (true) {
+  const due = [...clock].filter(([, task]) => task.at <= end).sort((a,b) => a[1].at-b[1].at)[0];
+  if (!due) break;
+  clock.delete(due[0]); now=due[1].at; due[1].run();
+ }
+ now=end;
+}
+const view = vm.createContext({
+ stage:{dataset:{}}, settings:{enabled:true}, canvas:{setAttribute(){}}, el:()=>({}),
+ syncPreviewButtons(){}, schedule(){}, clearTimeout:id=>clock.delete(id),
+ setTimeout(run,ms){const id=next++; clock.set(id,{run,at:now+ms}); return id;}
+});
+const clear = script.slice(script.indexOf('    function clearTimers('), script.indexOf('    function syncPreviewButtons('));
+vm.runInContext(pure+clear+'let answer, lastAnswer, blend=0, answerTimer, closingTimer;\n'+adapter+';globalThis.rx=input;',view);
+const state=()=>view.stage.dataset.state;
+for(const ch of 'OUI\r\n') view.rx.receive(ch);
+assert.equal(state(),'YES'); advance(900);
+view.rx.receive('NON\n'); advance(101); assert.equal(state(),'NO');
+advance(898); assert.equal(state(),'NO'); advance(1); assert.equal(state(),'NEUTRAL');
+view.rx.receive('YES\n'); advance(900); view.rx.receive('YES\n');
+advance(999); assert.equal(state(),'YES'); advance(1); assert.equal(state(),'NEUTRAL');
+view.rx.receive('NO\nSTOP\n'); advance(70); assert.equal(state(),'NEUTRAL');
+view.rx.receive('OUI\nSTOP\nNON\n'); advance(80); assert.equal(state(),'NO');
+advance(920); assert.equal(state(),'NEUTRAL');
 assert(html.includes('window.ConsoleBit.receive(rawChunk);'));
 assert(html.includes('window.ConsoleBit.handleSpace() || window.ConsoleMouth.handleSpace()'));
 console.log('PASS: independent 3D Bit meshes, outward faces; YES/NO Talko metadata, plain words and VAX captions; split/byte streams, silence, input bounds and diagnostics; shared serial/fullscreen wiring.');

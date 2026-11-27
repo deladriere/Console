@@ -11,9 +11,10 @@ async function replay(chunks,mode='row10',enabled=true){
  const shown=[],mouth=[],bit=[];let index=0;
  const context=vm.createContext({serialConnected:true,textDisplayEnabled:enabled,currentTextInputMode:mode,currentLine:'',bytesReceived:0,
   console:{log(){},error(){}},setBigText:x=>shown.push(String(x)),stopWordSlicing(){},receiveCaptionChunk:x=>x,
+  spokenLabelInput:{receive(){},reset(){}},resetSpokenLabels(){},
   window:{ConsoleMouth:{receive:x=>mouth.push(x),reset(){}},ConsoleBit:{receive:x=>bit.push(x),reset(){}}},
   reader:{async read(){return index<chunks.length?{value:chunks[index++],done:false}:{done:true};}}});
- vm.runInContext(helper+readerCode+lineCode+(helper?'\nconst numberInput=createNumberInput(setBigText);':''),context);
+ vm.runInContext(helper+readerCode+lineCode+(helper?'\nconst numberInput=createNumberInput(setBigText); const wordInput=createWordInput(processSerialLine);':''),context);
  await context.readSerialLoop();assert.deepStrictEqual(mouth,chunks.filter(Boolean));assert.deepStrictEqual(bit,chunks.filter(Boolean));
  return shown;
 }
@@ -34,6 +35,11 @@ async function replay(chunks,mode='row10',enabled=true){
  }
  assert.deepStrictEqual(await replay(['FÜNF\nfu','enf\nfünf\n']),['5','5','5']);
  assert.deepStrictEqual(await replay(['Hello world\n'],'word'),['Hello','world']);
+ const french='ZÉRO\r\nSTOP\r\nUN\r\nOUI\r\nSTOPOVER\r\nNON\r\nSTOP  \r\nFULL STOP\nSTOP HERE\n';
+ for(let split=0;split<=french.length;split++) {
+  assert.deepStrictEqual(await replay([french.slice(0,split),french.slice(split)],'word'),
+   ['ZÉRO','UN','OUI','STOPOVER','NON','FULL','STOP','STOP','HERE']);
+ }
  const shown=[],context=vm.createContext({out:x=>shown.push(String(x))});vm.runInContext(helper+';globalThis.input=createNumberInput(out);',context);
  const input=context.input;
  input.receive('PLAY bank=4 item=8 label="SE');assert.deepStrictEqual(shown,[]);

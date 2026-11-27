@@ -2153,7 +2153,7 @@ THE SOFTWARE.
         el('bitReadout').textContent=value==='NEUTRAL'?'BIT':value;
         canvas.setAttribute('aria-label',value==='NEUTRAL'?'TRON Bit, neutral':`TRON Bit answering ${value}`);
         syncPreviewButtons();
-        if (value !== 'NEUTRAL') answerTimer = setTimeout(() => setAnswer('NEUTRAL'), 1000);
+        if (value !== 'NEUTRAL') answerTimer = setTimeout(() => setAnswer('NEUTRAL'), 500);
         schedule();
     }
     const input=createBitInput(setAnswer,()=>{

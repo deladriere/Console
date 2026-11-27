@@ -156,7 +156,7 @@ NON
 ```
 
 Send YES, NO, OUI or NON on its own line when the answer starts. Each answer
-gets one second on screen, and each repeat restarts the timer. For devices
+gets half a second on screen, and each repeat restarts the timer. For devices
 that send a STOP event, the Bit can return to neutral earlier. The serial
 connection is shared with the other Console displays (115200 baud for Talko).
 

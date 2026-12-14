@@ -1,4 +1,4 @@
-# Console (Visual) — v1.1.4
+# Console (Visual) — v1.2.0
 
 ![Console screenshot](./image.png)
 
@@ -6,6 +6,46 @@ Console is a companion display for **Talko / Kraftor / Emy**.
 It receives text over **Serial** (Web Serial) or **MIDI** information and displays it in real time, driven by the speech / text stream coming from those tools.
 
 It can also use your **audio input** as a live source for visual effects and animations (Scope, Hydra, and other effects).
+
+## New in 1.2.0 — Video Synth
+
+**Console is designed for desktop and laptop computers.** Use Chrome or Edge
+on a computer for USB communication via Web Serial. Phones and tablets are
+outside the supported and tested targets. Video Synth requires WebGL 2.
+
+On the `phosphore` branch, download **[Console.html](./Console.html)** and open
+it locally. The public GitHub Pages site may still show the main release.
+
+1. Choose **Video Synth → Enable Video Synth**. The first scene is Rutt-Etra.
+   The new layer sits above Hydra and behind Scope, the heads and text.
+   Lower **Opacity** for a subtler background. For captions over a head,
+   choose **Text Input → String → Spoken labels (bottom)**.
+2. Select **Lissajous** for two independent visual sine generators. Try
+   X ×3, Y ×2 and 45°, or ×1 on both axes with 90° for a circle at rest.
+   **Live audio** lets a single mono input change the phase and shape.
+   The generators produce no sound. **Audio reactivity** adjusts modulation.
+3. For a direct waveform plot, use **Voice XY** with **Live audio**. The same
+   mono input drives both axes with an adjustable **XY delay** of 0–10 ms.
+   With live input off, this scene shows a synthetic preview.
+4. Choose **Phoneme** and **Play demo** for a silent preview. For hardware,
+   select SC-01, SC-02, S.A.M. or Talko Monk and use **Serial → Connect Port**.
+   The model is shared with the heads. Phonemes work with the heads off.
+   Incoming phonemes take over from the demo. In this mode a pause lets
+   the trace fade. **Phoneme reactivity** also works in the other scenes.
+
+The other scenes are Tunnel, Mandala, Halftone, Degauss and Vortex. Choose a
+P31, P7, P4 or P22 tube. **Persistence** sets the afterglow time and **Feedback**
+recirculates the image. Changing modes recalls the scene defaults while keeping
+opacity and XY delay. The last settings are remembered. Video Synth and its live
+input start off on each load. Live input shares the browser audio source and
+**Scope → Gain** with the other visual layers.
+
+The embedded WebGL 2 engine and eight original scenes are adapted from
+[Phosphor FM by PerplexOn](https://github.com/PerplexOn/phosphor-fm/blob/b721149b4b8117dd9c45f6564ca26fb340bce572/docs/beam.html)
+(GPL-3.0-only). Console adds the shared inputs, voice modulation, Phoneme scene
+and layer controls. No FM-1 is required. See **Video Synth → Info / credits**.
+Run `node tests/video_synth_test.cjs` to check the geometry, mono input mapping
+and phoneme routes.
 
 ## Licence
 

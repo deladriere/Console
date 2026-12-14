@@ -7,6 +7,32 @@ It receives text over **Serial** (Web Serial) or **MIDI** information and displa
 
 It can also use your **audio input** as a live source for visual effects and animations (Scope, Hydra, and other effects).
 
+## Licence
+
+Copyright © 2025–2026 Jean-Luc Deladrière.
+
+Polaxis Console is free software. You can redistribute and modify the original
+Console code under the [GNU General Public License, version 3 only](LICENSE)
+(`GPL-3.0-only`). Console comes without any warranty, including the implied
+warranties of merchantability and fitness for a particular purpose.
+
+The full licence is also available offline in **About → Console licence**.
+The [source repository](https://github.com/deladriere/Console) includes the
+editable HTML, asset sources, build scripts and tests.
+
+Third-party components retain their own terms.
+
+- CHIMERA and Three.js use the MIT licence. See the [CHIMERA](assets/chimera/LICENSE-CHIMERA.txt)
+  and [Three.js](assets/chimera/LICENSE-THREE.txt) notices included in the HTML.
+- The MakeHuman head mesh and facial targets are [CC0](assets/head3d/CC0-1.0.txt).
+- Console loads [hydra-synth 1.3.29](https://cdn.jsdelivr.net/npm/hydra-synth@1.3.29/)
+  ([GNU AGPLv3](https://cdn.jsdelivr.net/npm/hydra-synth@1.3.29/LICENSE)),
+  [VFX-JS](https://github.com/fand/vfx-js) (MIT) and Google Fonts externally.
+- The legacy Robomouth artwork in `mouthBitmapAssets` (22 mouth images and
+  four faces) is outside the GPL grant. Its redistribution rights remain
+  unverified. Check permissions before redistributing those images, including
+  as part of the standalone HTML.
+
 ## New in 1.1.4
 
 TRON Bit accepts OUI and NON as well as YES and NO. Each answer starts a one-second display timer. Words → Pulse and Zoom-in keep the last spoken word visible across a standalone STOP from older firmware.
